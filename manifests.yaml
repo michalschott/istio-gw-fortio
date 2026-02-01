@@ -1,0 +1,73 @@
+apiVersion: networking.istio.io/v1
+kind: Gateway
+metadata:
+  name: public-gateway
+  namespace: default
+spec:
+  selector:
+    istio: ingressgateway
+  servers:
+    - port:
+        number: 80
+        name: http
+        protocol: HTTP
+      hosts:
+        - "*"
+---
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: hello-vs
+  namespace: default
+spec:
+  hosts:
+    - "*"
+  gateways:
+    - public-gateway
+  http:
+    - directResponse:
+        status: 200
+        body:
+          string: "OK"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fortio
+  namespace: default
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: fortio
+  template:
+    metadata:
+      labels:
+        app: fortio
+    spec:
+      containers:
+        - name: fortio
+          image: fortio/fortio:latest
+          args:
+            - server
+          ports:
+            - containerPort: 8080
+      nodeSelector:
+        kubernetes.io/hostname: istio-worker
+      tolerations:
+        - key: "fortio-node"
+          operator: "Equal"
+          value: "true"
+          effect: "NoSchedule"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: fortio
+  namespace: default
+spec:
+  selector:
+    app: fortio
+  ports:
+    - port: 8080
+      targetPort: 8080
